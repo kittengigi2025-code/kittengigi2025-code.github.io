@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/gloss_provider.dart';
+import 'providers/github_favorites_provider.dart';
 import 'screens/learning_screen.dart';
 import 'screens/full_text_screen.dart';
+import 'screens/github_favorites_screen.dart';
 
 void main() {
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => GlossProvider()..loadData(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (context) => GlossProvider()..loadData()),
+        ChangeNotifierProvider(
+          create: (context) => GithubFavoritesProvider()..loadFavorites(),
+        ),
+      ],
       child: const ThousandGlossApp(),
     ),
   );
@@ -28,6 +35,7 @@ class ThousandGlossApp extends StatelessWidget {
       routes: {
         '/': (context) => const LearningScreen(),
         '/full_text': (context) => const FullTextScreen(),
+        '/github_favorites': (context) => const GithubFavoritesScreen(),
       },
     );
   }

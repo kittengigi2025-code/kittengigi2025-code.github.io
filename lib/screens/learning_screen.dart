@@ -49,6 +49,10 @@ class _LearningScreenState extends State<LearningScreen> {
             icon: const Icon(Icons.list),
             onPressed: () => Navigator.pushNamed(context, '/full_text'),
           ),
+          IconButton(
+            icon: const Icon(Icons.star),
+            onPressed: () => Navigator.pushNamed(context, '/github_favorites'),
+          ),
         ],
       ),
       body: Padding(
