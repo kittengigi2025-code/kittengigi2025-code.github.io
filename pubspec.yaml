@@ -11,7 +11,7 @@ dependencies:
   provider: ^6.1.1
   http: ^1.2.1
   audioplayers: ^5.2.1
-  record: ^5.1.0
+  record: ^6.0.0
   path_provider: ^2.1.3
   diff_match_patch: ^0.4.1
   cupertino_icons: ^1.0.6
