@@ -1,17 +1,49 @@
 # thousandgloss
 
-A new Flutter project.
+A Flutter app for learning and reciting classical Chinese texts, currently covering 千字文 (The Thousand Character Classic) and 增广贤文.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- **Recitation learning** — unit-by-unit reading with audio playback, switchable between text sets (`lib/models/text_set.dart` lists the available ones and their asset paths)
+- **Full-text recitation** — record yourself reciting the full text, play the recording back, and diff a speech-to-text transcript against the original
+- **GitHub favorites** — bookmark GitHub repos by `owner/repo` or URL; live star/description lookups via the GitHub API, with a cached fallback when a refresh fails
+- **Blog** — write Markdown posts (title/author/tags/time) with a syntax-highlighted editor and live preview, stored locally in SQLite
 
-A few resources to get you started if this is your first Flutter project:
+## Getting started
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```
+flutter pub get
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+**Android build note:** this project needs a JDK Gradle can actually run under (see `android/gradle.properties` — pinned to a JDK 21 install via `org.gradle.java.home`). If Gradle fails with a `JavaVersion.parse` error, your machine's default JDK is too new; install JDK 17/21 and update that path.
+
+**Speech-to-text (optional):** the full-text recitation screen calls the Hugging Face Whisper API. It reads the token from `--dart-define`, never from source:
+
+```
+flutter run --dart-define=HUGGINGFACE_API_TOKEN=hf_your_token_here
+```
+
+Without it, recording still works (and can be played back) — only the auto-transcription step is skipped.
+
+## Project structure
+
+```
+lib/
+  models/       # data types (GlossUnit, TextSet, FavoriteRepo, RepoSnapshot, BlogPost)
+  providers/     # ChangeNotifier state (GlossProvider, GithubFavoritesProvider, BlogProvider)
+  services/     # I/O boundaries (GithubApiClient, FavoritesStore, BlogRepository, repo_identifier parsing)
+  screens/       # UI
+  widgets/       # shared widgets (e.g. the Markdown syntax highlighter)
+assets/
+  text/         # source text files, one per learning unit
+  audio/        # matching narration clips
+test/            # unit tests for services/providers (see test/services, test/providers)
+```
+
+## Testing
+
+```
+flutter test
+flutter analyze
+```
