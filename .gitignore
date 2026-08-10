@@ -37,3 +37,4 @@ bin/
 /build/
 .flutter-plugins-dependencies
 .metadata
+.last_build_id
