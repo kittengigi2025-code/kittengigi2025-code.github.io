@@ -47,3 +47,7 @@ test/            # unit tests for services/providers (see test/services, test/pr
 flutter test
 flutter analyze
 ```
+
+## 学习日志 / 博客
+
+用 Jekyll 搭在 `docs/` 下,通过 GitHub Pages 发布(Settings → Pages → Deploy from branch → `main` / `docs`)。每天的学习进展写一篇 `docs/_posts/YYYY-MM-DD-devlog.md`。已编译的 web 版 App 放在 `docs/app/`,发布后可通过站点的 `/app/` 路径访问。
