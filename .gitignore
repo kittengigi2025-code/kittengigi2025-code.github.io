@@ -38,3 +38,7 @@ bin/
 .flutter-plugins-dependencies
 .metadata
 .last_build_id
+
+### Unlicensed learning content - keep local only, never commit ###
+/assets/audio/
+/assets/text/
