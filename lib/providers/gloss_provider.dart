@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import '../models/gloss_unit.dart';
+import '../models/text_set.dart';
 
 class GlossProvider with ChangeNotifier {
+  final TextSet textSet;
+
   List<GlossUnit> _units = [];
   int _currentIndex = 0;
   bool _isLoading = true;
+
+  GlossProvider(this.textSet);
 
   List<GlossUnit> get units => _units;
   int get currentIndex => _currentIndex;
@@ -19,26 +25,24 @@ class GlossProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // In a real app, you might iterate through files or load a manifest.
-      // Here we simulate loading 10 units for demonstration.
-      _units = List.generate(10, (index) {
-        int id = index + 1;
-        return GlossUnit(
-          id: id,
-          text: '天地玄黄，宇宙洪荒。 (Unit $id)',
-          explanation: '这是第 $id 单元的详细解析。',
-          audioPath: 'assets/audio/unit_$id.mp3',
-        );
-      });
-      
-      // Example of how you would actually read a file:
-      // final content = await rootBundle.loadString('assets/text/unit_1.md');
-      // ... parse content ...
-
+      final units = <GlossUnit>[];
+      for (var i = 0; i < textSet.textAssetPaths.length; i++) {
+        final text = await rootBundle.loadString(textSet.textAssetPaths[i]);
+        units.add(GlossUnit(
+          id: i + 1,
+          text: text.replaceAll('\r\n', '\n').trim(),
+          explanation: '',
+          audioPath: i < textSet.audioAssetPaths.length
+              ? textSet.audioAssetPaths[i]
+              : '',
+        ));
+      }
+      _units = units;
     } catch (e) {
-      debugPrint('Error loading data: $e');
+      debugPrint('Error loading data for ${textSet.id}: $e');
     }
 
+    _currentIndex = 0;
     _isLoading = false;
     notifyListeners();
   }

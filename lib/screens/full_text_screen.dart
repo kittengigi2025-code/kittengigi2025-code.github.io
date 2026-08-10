@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
@@ -9,7 +9,9 @@ import 'package:diff_match_patch/diff_match_patch.dart';
 import '../providers/gloss_provider.dart';
 
 class FullTextScreen extends StatefulWidget {
-  const FullTextScreen({super.key});
+  final GlossProvider provider;
+
+  const FullTextScreen({super.key, required this.provider});
 
   @override
   State<FullTextScreen> createState() => _FullTextScreenState();
@@ -17,6 +19,7 @@ class FullTextScreen extends StatefulWidget {
 
 class _FullTextScreenState extends State<FullTextScreen> {
   final _audioRecorder = AudioRecorder();
+  final _playbackPlayer = AudioPlayer();
   bool _isRecording = false;
   String? _audioPath;
   String _recognizedText = "";
@@ -26,7 +29,13 @@ class _FullTextScreenState extends State<FullTextScreen> {
   @override
   void dispose() {
     _audioRecorder.dispose();
+    _playbackPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _playRecording() async {
+    if (_audioPath == null) return;
+    await _playbackPlayer.play(DeviceFileSource(_audioPath!));
   }
 
   Future<void> _startRecording() async {
@@ -34,10 +43,10 @@ class _FullTextScreenState extends State<FullTextScreen> {
       if (await _audioRecorder.hasPermission()) {
         final directory = await getApplicationDocumentsDirectory();
         _audioPath = '${directory.path}/rec.wav';
-        
+
         const config = RecordConfig(); // Default wav config if possible or m4a
         await _audioRecorder.start(config, path: _audioPath!);
-        
+
         setState(() {
           _isRecording = true;
           _recognizedText = "";
@@ -66,13 +75,13 @@ class _FullTextScreenState extends State<FullTextScreen> {
 
   Future<void> _processRecording(String path) async {
     setState(() => _isProcessing = true);
-    
+
     try {
       // 1. Send to API (Hugging Face Whisper example)
       final text = await _callSpeechToTextAPI(path);
-      
+
       // 2. Diff with original text
-      final originalText = Provider.of<GlossProvider>(context, listen: false).fullText;
+      final originalText = widget.provider.fullText;
       final dmp = DiffMatchPatch();
       final diffs = dmp.diff(originalText, text);
       dmp.diffCleanupSemantic(diffs);
@@ -89,13 +98,20 @@ class _FullTextScreenState extends State<FullTextScreen> {
   }
 
   Future<String> _callSpeechToTextAPI(String filePath) async {
-    // This is a placeholder for actual API call logic
-    // Replace with your Hugging Face API Token and URL
-    const String apiUrl = "https://api-inference.huggingface.co/models/openai/whisper-large-v3";
-    const String apiToken = "REDACTED_SEE_DART_DEFINE";
+    const String apiUrl =
+        "https://api-inference.huggingface.co/models/openai/whisper-large-v3";
+    // Never hardcode API tokens in source. Pass yours at build/run time:
+    //   flutter run --dart-define=HUGGINGFACE_API_TOKEN=hf_xxx
+    const String apiToken = String.fromEnvironment('HUGGINGFACE_API_TOKEN');
+    if (apiToken.isEmpty) {
+      throw Exception(
+        'HUGGINGFACE_API_TOKEN not set. Run with '
+        '--dart-define=HUGGINGFACE_API_TOKEN=<your token>',
+      );
+    }
 
     final bytes = await File(filePath).readAsBytes();
-    
+
     final response = await http.post(
       Uri.parse(apiUrl),
       headers: {
@@ -113,17 +129,19 @@ class _FullTextScreenState extends State<FullTextScreen> {
     }
   }
 
-  Widget _buildDiffResult() {
+  Widget _buildDiffResult(BuildContext context) {
+    final baseStyle =
+        Theme.of(context).textTheme.titleLarge?.copyWith(height: 1.9) ??
+            const TextStyle(fontSize: 18, height: 1.9);
+
     if (_diffResult.isEmpty) {
-      return Text(
-        Provider.of<GlossProvider>(context).fullText,
-        style: const TextStyle(fontSize: 18),
-      );
+      return Text(widget.provider.fullText, style: baseStyle);
     }
 
     return RichText(
       text: TextSpan(
-        style: const TextStyle(fontSize: 18, color: Colors.black),
+        style:
+            baseStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
         children: _diffResult.map((diff) {
           final text = diff.text;
           switch (diff.operation) {
@@ -156,38 +174,76 @@ class _FullTextScreenState extends State<FullTextScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('全文背诵')),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: _buildDiffResult(),
-            ),
-          ),
-          if (_isProcessing) const LinearProgressIndicator(),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Column(
-              children: [
-                if (_recognizedText.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Text('识别内容: $_recognizedText', style: const TextStyle(fontStyle: FontStyle.italic)),
-                  ),
-                ElevatedButton.icon(
-                  onPressed: _isProcessing ? null : (_isRecording ? _stopRecording : _startRecording),
-                  icon: Icon(_isRecording ? Icons.stop : Icons.mic),
-                  label: Text(_isRecording ? '停止录音' : '开始背诵'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                    backgroundColor: _isRecording ? Colors.red : null,
-                    foregroundColor: _isRecording ? Colors.white : null,
-                  ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          children: [
+            Expanded(
+              child: Card(
+                elevation: 0,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: _buildDiffResult(context),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+            if (_isProcessing)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(),
+              ),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  if (_recognizedText.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text('识别内容: $_recognizedText',
+                          style: const TextStyle(fontStyle: FontStyle.italic)),
+                    ),
+                  if (!_isRecording && _audioPath != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.play_circle_outline),
+                            onPressed: _playRecording,
+                          ),
+                          Flexible(
+                            child: Text(
+                              '保存于: $_audioPath',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.grey),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ElevatedButton.icon(
+                    onPressed: _isProcessing
+                        ? null
+                        : (_isRecording ? _stopRecording : _startRecording),
+                    icon: Icon(_isRecording ? Icons.stop : Icons.mic),
+                    label: Text(_isRecording ? '停止录音' : '开始背诵'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 32, vertical: 16),
+                      backgroundColor: _isRecording ? Colors.red : null,
+                      foregroundColor: _isRecording ? Colors.white : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
